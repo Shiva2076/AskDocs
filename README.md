@@ -31,7 +31,7 @@ Browser → Next.js (web) → Express (api) → Postgres + pgvector (db)
 **Answering a question.**
 
 1. A follow-up ("and in 2024?") is rewritten as a standalone question.
-2. Vector search and BM25 keyword search run over the user's current documents. The best passages go to the model: up to 20, within a fixed total length.
+2. Vector search and BM25 keyword search run over the user's current documents, once with the user's words and once with formal terms a small model suggests ("money back" also searches for "refund"). If that suggestion fails, the first search stands alone. The best passages go to the model: up to 20, within a fixed total length.
 3. The model returns statements, each with a word-for-word quote.
 4. Each statement has to survive three checks, or it is withheld:
    - the quote really is in the passage (code)
@@ -74,7 +74,7 @@ Browser → Next.js (web) → Express (api) → Postgres + pgvector (db)
 ## Biggest risks
 
 1. **A wrong answer that passes every check.** The second check is also a model, and both could misread the same clause. This is why the source sits one click away.
-2. **The answer is in the document but search misses it.** The app then says it found nothing, or gives an answer that leaves a clause out. Everyday words are the usual cause: "salary" may not find a clause that only says "remuneration".
+2. **The answer is in the document but search misses it.** The app then says it found nothing, or gives an answer that leaves a clause out. Everyday words for formal clauses are the usual cause. On GitHub's Terms of Service with its plain-language summaries removed, the right section reached the model for 24 of 26 everyday questions, up from 21 before formal terms were added to the search. "Can I sell my account?" still misses "Non-Assignability".
 3. **Table reading fails on an unusual layout.** Borderless tables with irregular spacing are the weak spot. The source panel shows how the app read the table beside the original page, so a mismatch can be seen.
 4. **Excerpts leave the server.** To write an answer, the relevant passages go to Groq. The upload panel says so. Customers with strict requirements would need a self-hosted model.
 5. **Free-tier limits.** Expect about one question a minute before Groq makes the app wait. It retries for up to 35 seconds, then says how long is left. Real use needs a paid plan.

@@ -66,3 +66,19 @@ export async function search(
     [userId, question, toVector(embedding), documentIds, limit]);
   return rows;
 }
+
+/** Fuses several rankings of the same passages. The top few of each keep their place at the front. */
+export function mergeRanked(lists: Passage[][]): Passage[] {
+  const found = new Map<string, { passage: Passage; score: number; best: number }>();
+  for (const list of lists) {
+    list.forEach((passage, i) => {
+      const entry = found.get(passage.chunkId) ?? { passage, score: 0, best: Infinity };
+      entry.score += 1 / (K + i + 1);
+      entry.best = Math.min(entry.best, i + 1);
+      found.set(passage.chunkId, entry);
+    });
+  }
+  return [...found.values()]
+    .sort((a, b) => Number(b.best <= GUARANTEED) - Number(a.best <= GUARANTEED) || b.score - a.score)
+    .map((e) => e.passage);
+}

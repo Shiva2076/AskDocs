@@ -13,6 +13,8 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 type ModelRequest = { name: string; system: string; input: any };
 let reply: (request: ModelRequest) => unknown | Promise<unknown>;
 let seen: ModelRequest[] = [];
+/** What the search helper suggests. Null makes it fail, as an overloaded service would. */
+let terms: string[] | null = [];
 const model = createServer((req, res) => {
   let raw = '';
   req.on('data', (d) => (raw += d));
@@ -21,7 +23,8 @@ const model = createServer((req, res) => {
     const request = { name: body.response_format.json_schema.name, system: body.messages[0].content, input: JSON.parse(body.messages[1].content) };
     seen.push(request);
     try {
-      const content = JSON.stringify(await reply(request));
+      if (request.name === 'terms' && !terms) throw new Error('down');
+      const content = JSON.stringify(request.name === 'terms' ? { terms } : await reply(request));
       res.setHeader('content-type', 'application/json');
       res.end(JSON.stringify({ choices: [{ message: { content } }] }));
     } catch {
@@ -68,7 +71,7 @@ const honest = (find: string) => ({ name, input }: ModelRequest) => {
   const line = passage.text.split('\n').find((l: string) => l.includes(find));
   return { claims: [{ text: line.replaceAll('|', ' ').trim(), citations: [{ passage: passage.id, quote: line }] }], missing: null, needs_whole_document: false };
 };
-beforeEach(() => { seen = []; reply = honest('nothing matches this'); });
+beforeEach(() => { seen = []; terms = []; reply = honest('nothing matches this'); });
 
 async function newUser() {
   const call = async (method: string, path: string, body?: unknown, headers: Record<string, string> = {}) => {
@@ -312,6 +315,20 @@ describe('"A wrong answer is worse than no answer"', () => {
     const { body } = (await ann.ask('What is the late fee?')).message;
     expect(body).toMatchObject({ status: 'not_found', withheld: 1 });
     expect(body.closest[0].quote).toContain('25 dollars');
+  });
+
+  it('finds a clause by the formal words for an everyday question, and copes without them', async () => {
+    const ann = await newUser();
+    // Enough clauses that mention pay in passing to crowd out the one that answers.
+    const noise = Array.from({ length: 40 }, (_, i) => `# Rule ${i}\n\nThey can change rule ${i} on the pay of my desk number ${i}, ${'and so on '.repeat(60)}.`);
+    await ann.upload('terms.md', [...noise, '# Emoluments\n\nEmoluments are subject to unilateral variation by the Principal.'].join('\n\n'));
+    await idle();
+    terms = ['emoluments', 'unilateral variation'];
+    reply = honest('unilateral variation');
+    expect((await ann.ask('Can they change my pay?')).message.body.status).toBe('answered');
+    terms = null;
+    reply = honest('They can change rule');
+    expect((await ann.ask('Can they change my pay?')).message.body.status).toBe('answered');
   });
 
   it('warns that a list may be incomplete even when the model thinks it is not', async () => {
