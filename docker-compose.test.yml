@@ -1,0 +1,17 @@
+# Throwaway database for the integration tests. Nothing is persisted.
+name: askdocs-test
+services:
+  db:
+    image: pgvector/pgvector:pg17
+    environment:
+      POSTGRES_DB: askdocs
+      POSTGRES_USER: owner
+      POSTGRES_PASSWORD: local-owner
+    ports:
+      - "127.0.0.1:55432:5432"
+    tmpfs:
+      - /var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U owner -d askdocs"]
+      interval: 2s
+      retries: 30

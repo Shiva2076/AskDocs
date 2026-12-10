@@ -1,0 +1,50 @@
+@import 'tailwindcss';
+
+@theme {
+  --color-ink: #1b2422;
+  --color-muted: #5c6864;
+  --color-line: #dce1dc;
+  --color-paper: #f5f7f4;
+  --color-accent: #1d6a50;
+  --color-accent-dark: #14503c;
+  --color-accent-soft: #e3efe9;
+  --color-mark: #ffec99;
+  --color-warn: #7a4d00;
+  --color-warn-soft: #fdf3dc;
+  --color-danger: #a3271f;
+  --color-danger-soft: #fbe9e7;
+}
+
+@layer base {
+  body {
+    @apply bg-paper text-ink antialiased;
+  }
+  button:not(:disabled),
+  label[for],
+  summary {
+    cursor: pointer;
+  }
+  :focus-visible {
+    outline: 2px solid var(--color-accent);
+    outline-offset: 2px;
+  }
+}
+
+@utility btn {
+  @apply inline-flex items-center justify-center rounded-md bg-accent px-4 py-2 text-sm font-medium text-white hover:bg-accent-dark disabled:opacity-50;
+}
+@utility btn-quiet {
+  @apply inline-flex items-center justify-center rounded-md border border-line bg-white px-3 py-1.5 text-sm hover:border-muted disabled:opacity-50;
+}
+@utility link {
+  @apply text-accent underline underline-offset-2 hover:text-accent-dark;
+}
+@utility field {
+  @apply w-full rounded-md border border-line bg-white px-3 py-2 text-base placeholder:text-muted;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  * {
+    animation: none !important;
+  }
+}
