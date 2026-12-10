@@ -4,6 +4,7 @@ import { config } from './config.ts';
 import { asUser, type Tx } from './db.ts';
 import { embed, toVector } from './embed.ts';
 import { AppError, notFound } from './errors.ts';
+import { INSTRUCTION_LIKE } from './evidence.ts';
 import { parseFile } from './parse/index.ts';
 import { UnreadableFile } from './parse/types.ts';
 import { fingerprint, looksLikeVersionOf } from './similar.ts';
@@ -162,10 +163,6 @@ export async function getFile(userId: string, documentId: string) {
 }
 
 // --- Processing -------------------------------------------------------------
-
-/** Text aimed at an AI rather than a reader. Only used to warn; the defences don't depend on it. */
-const INSTRUCTION_LIKE =
-  /\b(ignore|disregard|forget|override)\b.{0,30}\b(previous|prior|above|earlier|all|any|system)\b.{0,20}\b(instructions?|prompts?|rules|context)\b|\b(you are|act as) (now )?(an?|the) (ai|assistant|chatbot|language model)\b|\b(ai|assistant|chatbot|language model)s?\b.{0,40}\b(must|should) (say|answer|respond|reply|tell)\b/i;
 
 async function processVersion(userId: string, versionId: string) {
   const row = await asUser(userId, async (tx) => (await tx.query(

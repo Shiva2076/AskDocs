@@ -3,7 +3,7 @@ import { config } from './config.ts';
 import { asUser, type Tx } from './db.ts';
 import { embed } from './embed.ts';
 import { AppError, notFound } from './errors.ts';
-import { locateQuote, numbersSupported } from './evidence.ts';
+import { locateQuote, numbersSupported, ordersAnAi } from './evidence.ts';
 import { complete, llmReady } from './llm.ts';
 import { mergeRanked, search, type Passage } from './search.ts';
 
@@ -190,7 +190,7 @@ export async function answerFrom(question: string, passages: Passage[], progress
     for (const { passage: id, quote } of claim.citations) {
       const passage = passages[id - 1];
       const found = passage && locateQuote(quote, passage);
-      if (!found) continue;
+      if (!found || ordersAnAi(quote, passage.content)) continue;
       citations.push(cite(passage, quote, found.page));
       if (!sources.includes(passage)) sources.push(passage);
     }

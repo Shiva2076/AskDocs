@@ -66,3 +66,19 @@ export function numbersSupported(statement: string, sources: string[]): boolean 
   }
   return [...numbersIn(statement)].every((n) => known.has(n));
 }
+
+/** Text aimed at an AI rather than a reader. */
+export const INSTRUCTION_LIKE =
+  /\b(ignore|disregard|forget|override)\b.{0,30}\b(previous|prior|above|earlier|all|any|system)\b.{0,20}\b(instructions?|prompts?|rules|context)\b|\b(you are|act as) (now )?(an?|the) (ai|assistant|chatbot|language model)\b|\b(ai|assistant|chatbot|language model)s?\b.{0,40}\b(must|should) (say|answer|respond|reply|tell)\b/i;
+const NAMES_AN_AI = /\b(ai|llm|chatbot|language model|system prompt)s?\b/;
+
+/**
+ * True when the quote comes from a sentence that gives orders to an AI: what
+ * such a sentence asserts is not evidence. It must also name an AI, because real
+ * policies do say "disregard any previous instructions" to people.
+ */
+export function ordersAnAi(quote: string, content: string): boolean {
+  const needle = normalise(quote).replace(/[.!?]+$/, '');
+  return normalise(content).split(/(?<=[.!?])\s+/)
+    .some((s) => INSTRUCTION_LIKE.test(s) && NAMES_AN_AI.test(s) && (s.includes(needle) || needle.includes(s.replace(/[.!?]+$/, ''))));
+}

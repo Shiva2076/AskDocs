@@ -49,7 +49,7 @@ Browser → Next.js (web) → Express (api) → Postgres + pgvector (db)
 | "Nobody else should ever see them" | Queries filter by user, and Postgres row-level security enforces it again. If a query forgets the filter, it returns nothing. |
 | "I can't have answers coming from the old one" | The old version stops being searchable the moment its replacement is uploaded, before the new one has been read. Past answers that cited it are marked out of date. If a likely new version is uploaded as a separate file, the app asks. |
 | "Long PDFs full of tables" | Table rebuilding, described above. |
-| "Written by other people" | Document text reaches the model only as JSON data. The model has no tools, and document text is never rendered as HTML or links, so an injected instruction has nothing to act with. Suspicious text is flagged on upload. |
+| "Written by other people" | Document text reaches the model only as JSON data. The model has no tools, and document text is never rendered as HTML or links, so an injected instruction has nothing to act with. Suspicious text is flagged on upload, and a sentence that gives orders to an AI is never accepted as evidence. |
 | "When I delete something, I expect it to be gone" | One transaction removes the file, its text, its embeddings and every answer the model wrote after reading any part of it, cited or not. |
 
 ## Decisions and trade-offs
