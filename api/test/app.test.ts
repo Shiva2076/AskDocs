@@ -369,6 +369,15 @@ describe('"A wrong answer is worse than no answer"', () => {
     expect(checked).toHaveLength(1);
   });
 
+  it('blames the service, not the documents, when a rewrite cannot run', async () => {
+    const ann = await withDocument();
+    reply = ({ name }) => {
+      if (name === 'repair') throw new Error('down');
+      return name === 'answer' ? claim('You must always pay a late fee of 25 dollars.', 'The late fee is 25 dollars') : verdict(false);
+    };
+    expect(await ann.ask('What is the late fee?')).toEqual({ error: 'model_unavailable' });
+  });
+
   it('shows nothing when the second check cannot run', async () => {
     const ann = await withDocument();
     reply = ({ name }) => { if (name === 'verdicts') throw new Error('down'); return claim('The late fee is 25 dollars.', 'The late fee is 25 dollars'); };

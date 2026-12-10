@@ -149,7 +149,7 @@ function Reply({ body, outdated, activeSource, onSource }: ReplyProps) {
         {body.status === 'not_found' && (
           <div>
             <p className="text-[1.0625rem] font-medium">I couldn’t find a reliable answer in your documents.</p>
-            {body.missing && <p className="mt-1 text-muted">{body.missing}</p>}
+            {body.missing && <p className="mt-1 text-muted">Not found in the passages I read: {body.missing}</p>}
             {body.closest.length > 0 && (
               <>
                 <p className="mt-3 text-sm text-muted">The closest passages, in case they help:</p>
@@ -158,7 +158,7 @@ function Reply({ body, outdated, activeSource, onSource }: ReplyProps) {
             )}
           </div>
         )}
-        {body.status === 'answered' && body.missing && <p className="text-sm text-muted">Not found: {body.missing}</p>}
+        {body.status === 'answered' && body.missing && <p className="text-sm text-muted">Not found in the passages I read: {body.missing}. It may still be in your documents, worded differently.</p>}
         {body.mayBeIncomplete && (
           <p className="rounded-md bg-warn-soft px-3 py-2 text-sm text-warn">
             This question needs the whole document, but answers are based on the most relevant excerpts. Something may be missing.

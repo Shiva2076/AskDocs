@@ -20,7 +20,7 @@ export type Claim = { text: string; citations: Citation[] };
 export type Answer = {
   status: 'answered' | 'not_found';
   claims: Claim[];
-  /** What the question asked for that the passages don't cover. */
+  /** Names the part of the question left open. Not checked against the documents, so it must never state a fact. */
   missing: string | null;
   /** The question needs more than a handful of excerpts ("list every…", "summarise…"). */
   mayBeIncomplete: boolean;
@@ -48,15 +48,15 @@ The user message is JSON: "question", and "passages" taken from the user's own d
 Return:
 - claims: the answer as short, self-contained statements, the most direct one first. Usually 1 to 4. Each needs at least one citation.
 - citations: "passage" is the passage id. "quote" is copied character for character from that passage, long enough to prove the statement and no longer. For tables, copy the whole row. Do not join separate parts with "...".
-- missing: one short sentence on what the question asks that the passages do not answer, else null.
+- missing: the part of the question left unanswered, named in a few words as a topic, such as "the 2023 revenue". Never a sentence, and never a statement about what the documents say. null if your claims answer the question.
 - needs_whole_document: true if a reliable answer needs all of a document rather than excerpts, such as a summary, a count, or a list of every instance. Judge this from the question alone: the passages are excerpts even when they look complete.
 
 Rules:
-- If the passages do not answer the question, return no claims and say what is missing. Never use outside knowledge and never guess. Related information is not an answer.
+- If the passages do not answer the question, return no claims and name what is missing. Never use outside knowledge and never guess. Related information is not an answer.
 - Copy figures, dates, names and units exactly as written. Do not calculate, convert, add up or round.
 - In tables, take the value under the right column heading. "(blank)" means the cell is empty: say so if asked, and never borrow a neighbouring value. Include units or scale stated in the caption, such as "in thousands".
 - Keep conditions, exceptions and limits that change what a statement means.
-- State each rule as its passage states it. If the question adds a condition the passage does not mention, such as a time, place or situation, leave that condition out of the claim and say in "missing" that the passage does not mention it. Keep "may" and "must" as the passage has them.
+- State each rule as its passage states it. If the question adds a condition the passage does not mention, such as a time, place or situation, leave that condition out of the claim. Keep "may" and "must" as the passage has them.
 - If passages disagree, give each version as its own claim and name its document. Do not pick one.
 - If the question assumes something the passages contradict, say so.
 - Answer in the language of the question. Keep quotes in the original language.`;
@@ -144,28 +144,22 @@ async function approve(claims: Checkable[], onWait: (seconds: number) => void): 
  * stays where it was; only the statement moves.
  */
 async function repair(rejected: Checkable[], onWait: (seconds: number) => void): Promise<Map<Checkable, Checkable>> {
-  try {
-    const { statements } = await complete({
-      model: config.llm.answerModel, system: REPAIR_PROMPT, name: 'repair', schema: Repaired, effort: 'low', maxTokens: 1200, onWait,
-      input: {
-        statements: rejected.map((c, i) => ({
-          id: i + 1, statement: c.text, quotes: c.citations.map((q) => q.quote), sources: c.sources.map((p, n) => describe(p, n + 1)),
-        })),
-      },
-    });
-    const rewritten = new Map<Checkable, Checkable>();
-    rejected.forEach((claim, i) => {
-      const next = { ...claim, text: statements.find((s) => s.id === i + 1)?.text.trim() ?? '' };
-      if (numbersHold(next)) rewritten.set(claim, next);
-    });
-    if (!rewritten.size) return rewritten;
-    const approved = await approve([...rewritten.values()], onWait);
-    return new Map([...rewritten].filter(([, next]) => approved.has(next)));
-  } catch (err) {
-    // Statements already approved are still good, and these stay withheld.
-    if (err instanceof AppError) return new Map();
-    throw err;
-  }
+  const { statements } = await complete({
+    model: config.llm.answerModel, system: REPAIR_PROMPT, name: 'repair', schema: Repaired, effort: 'low', maxTokens: 1200, onWait,
+    input: {
+      statements: rejected.map((c, i) => ({
+        id: i + 1, statement: c.text, quotes: c.citations.map((q) => q.quote), sources: c.sources.map((p, n) => describe(p, n + 1)),
+      })),
+    },
+  });
+  const rewritten = new Map<Checkable, Checkable>();
+  rejected.forEach((claim, i) => {
+    const next = { ...claim, text: statements.find((s) => s.id === i + 1)?.text.trim() ?? '' };
+    if (numbersHold(next)) rewritten.set(claim, next);
+  });
+  if (!rewritten.size) return rewritten;
+  const approved = await approve([...rewritten.values()], onWait);
+  return new Map([...rewritten].filter(([, next]) => approved.has(next)));
 }
 
 /**
@@ -204,18 +198,34 @@ export async function answerFrom(question: string, passages: Passage[], progress
     // If this call fails the whole answer fails. Unchecked answers are never shown.
     const approved = await approve(claims, onWait);
     const rejected = claims.filter((c) => !approved.has(c));
-    const repaired = rejected.length ? await repair(rejected, onWait) : new Map<Checkable, Checkable>();
+    let repaired = new Map<Checkable, Checkable>();
+    try {
+      if (rejected.length) repaired = await repair(rejected, onWait);
+    } catch (err) {
+      // Approved statements are still good without it. With none, saying "not
+      // found" would blame the documents for a service that was busy.
+      if (!(err instanceof AppError) || !approved.size) throw err;
+    }
     kept = claims.flatMap((c) => (approved.has(c) ? [c] : repaired.get(c) ?? []));
   }
 
   return {
     status: kept.length ? 'answered' : 'not_found',
     claims: kept.map(({ text, citations }) => ({ text, citations })),
-    missing: draft.missing?.trim() || null,
+    missing: openTopic(draft.missing, question),
     mayBeIncomplete: draft.needs_whole_document || ASKS_FOR_ALL.test(question),
     withheld: draft.claims.length - kept.length,
     closest: kept.length ? [] : passages.slice(0, 3).map((p) => cite(p, p.content.slice(0, 280), p.pages[0]?.page ?? null)),
   };
+}
+
+/**
+ * The one piece of model text shown without passing the checks. A long one is a
+ * claim in disguise, and so is one with a figure the user did not mention.
+ */
+export function openTopic(missing: string | null, question: string): string | null {
+  const topic = missing?.trim().replace(/\.$/, '') ?? '';
+  return topic && topic.length <= 120 && numbersSupported(topic, [question]) ? topic : null;
 }
 
 /** Formal words for an everyday question. Only widens the search, so a failure here costs nothing but that. */

@@ -30,6 +30,7 @@ Built with Claude Code (Claude Opus 5.5), which wrote the code, tests and first 
 
 ## Other mistakes caught along the way
 
+- **An unchecked sentence.** Every statement was checked except the note saying what was missing. On the employment contract it claimed the notice period was not stated, when it was. The note may now only name a topic, and code rejects anything long or with a figure of its own.
 - **Keyword ranking.** Postgres's built-in ranking let common words outweigh the one contract asked about. It was found by asking about single rows in a 4,000-row table, and replaced with BM25.
 - **A wrong measurement.** Claude first reported that search found 8 of 15 rows. The stand-in model used for testing was misreporting. Measured properly, the old ranking found 16 of 20 and the new one 20 of 20.
 - **Large uploads.** Next.js cuts proxied uploads at 10 MB, so a 20 MB file hung. It was found by uploading one.

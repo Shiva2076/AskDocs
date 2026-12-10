@@ -77,7 +77,7 @@ Browser → Next.js (web) → Express (api) → Postgres + pgvector (db)
 2. **The answer is in the document but search misses it.** The app then says it found nothing, or gives an answer that leaves a clause out. Everyday words for formal clauses are the usual cause. On GitHub's Terms of Service with its plain-language summaries removed, the right section reached the model for 24 of 26 everyday questions, up from 21 before formal terms were added to the search. "Can I sell my account?" still misses "Non-Assignability".
 3. **Table reading fails on an unusual layout.** Borderless tables with irregular spacing are the weak spot. The source panel shows how the app read the table beside the original page, so a mismatch can be seen.
 4. **Excerpts leave the server.** To write an answer, the relevant passages go to Groq. The upload panel says so. Customers with strict requirements would need a self-hosted model.
-5. **Free-tier limits.** Expect about one question a minute before Groq makes the app wait. It retries for up to 35 seconds, then says how long is left. Real use needs a paid plan.
+5. **Free-tier limits.** Expect about one question a minute before Groq makes the app wait. It retries for up to 35 seconds, then says how long is left. Heavy use can also exhaust the daily allowance, after which waits are much longer. Real use needs a paid plan.
 6. **Deletion and storage internals.** Deleted rows can stay in Postgres's files until it reuses the space, and would stay in backups. A production launch needs a stated backup retention period.
 
 Known limits: the API runs as a single process (sign-in throttling and the upload queue live in memory, although interrupted uploads resume after a restart), and files are read one at a time.
