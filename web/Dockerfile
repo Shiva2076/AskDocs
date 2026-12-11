@@ -1,6 +1,9 @@
 FROM node:24-slim AS build
 WORKDIR /app
-ENV NEXT_TELEMETRY_DISABLED=1 API_URL=http://api:4000
+# Next.js fixes this address at build time, so a host where the API has another
+# name has to pass it as a build argument.
+ARG API_URL=http://api:4000
+ENV NEXT_TELEMETRY_DISABLED=1 API_URL=$API_URL
 COPY package.json package-lock.json ./
 RUN npm ci
 COPY . .
