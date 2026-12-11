@@ -132,7 +132,11 @@ export function Workspace({ me, onSignedOut }: { me: Me; onSignedOut: () => void
             selected={selected}
             activeSource={source}
             onSource={setSource}
-            onAnswered={(id) => { setConversationId(id); void refreshConversations(); }}
+            onAnswered={(id, stillOpen) => {
+              // A late answer must not pull the user out of the chat they have since opened.
+              if (stillOpen) setConversationId(id);
+              void refreshConversations();
+            }}
             onSignedOut={onSignedOut}
           />
         </main>
