@@ -17,7 +17,8 @@ type Props = {
   selected: string[];
   activeSource: Citation | null;
   onSource: (citation: Citation) => void;
-  onAnswered: (conversationId: string) => void;
+  /** `stillOpen` is false when the user moved to another chat before the answer arrived. */
+  onAnswered: (conversationId: string, stillOpen: boolean) => void;
   onSignedOut: () => void;
 };
 
@@ -28,6 +29,7 @@ export function Chat({ conversationId, revision, docs, selected, activeSource, o
   const [stage, setStage] = useState<Stage | null>(null);
   const [error, setError] = useState('');
   const bottom = useRef<HTMLDivElement>(null);
+  const open = useRef(false);
   const ready = docs?.some((d) => d.activeVersionId) ?? false;
 
   const fail = (err: unknown) => {
@@ -36,6 +38,10 @@ export function Chat({ conversationId, revision, docs, selected, activeSource, o
   };
   const load = async (id: string) => setMessages((await api<{ messages: Message[] }>('GET', `/conversations/${id}`)).messages);
 
+  useEffect(() => {
+    open.current = true;
+    return () => { open.current = false; };
+  }, []);
   useEffect(() => {
     if (conversationId) load(conversationId).catch(fail);
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -51,7 +57,7 @@ export function Chat({ conversationId, revision, docs, selected, activeSource, o
     try {
       const { conversationId: id } = await ask({ conversationId, question: text, documentIds: selected.length ? selected : null }, setStage);
       await load(id);
-      onAnswered(id);
+      onAnswered(id, open.current);
     } catch (err) {
       setQuestion(text); // nothing was saved, so hand the question back
       fail(err);
